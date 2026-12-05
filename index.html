@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Magical Christmas Village 2026 — Dupax del Norte Photobooth</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bottom: #1e3a5f;
+      --card: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.2);
+      --gold: #f5c542;
+      --blue: #2563eb;
+      --fb: #1877f2;
+      --green: #10b981;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 14px;
+      max-width: 420px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+    }
+
+    header p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+
+    .booth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      touch-action: none;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    canvas:active { cursor: grabbing; }
+
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .upload-btn {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.98rem;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    }
+
+    .sliders {
+      background: rgba(15, 23, 42, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+    }
+
+    .slider-row span { width: 48px; }
+    input[type="range"] { flex: 1; accent-color: var(--gold); }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    #downloadBtn { background: var(--green); color: #fff; }
+    #shareBtn { background: var(--fb); color: #fff; }
+
+    .secondary-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ghost-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      font-size: 0.82rem;
+      padding: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--gold);
+      min-height: 18px;
+    }
+
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Dupax del Norte Christmas Village 2026</h1>
+    <p>Upload a photo, drag to adjust, then save or share to Facebook</p>
+  </header>
+
+  <main class="booth-card">
+    <div class="canvas-wrap">
+      <canvas id="boothCanvas" width="1080" height="1080"></canvas>
+    </div>
+
+    <div class="controls">
+      <label class="upload-btn" for="photoInput">
+        Take or Choose Photo
+      </label>
+      <input type="file" id="photoInput" accept="image/*" />
+
+      <div class="sliders">
+        <div class="slider-row">
+          <span>Zoom</span>
+          <input type="range" id="zoomSlider" min="0.5" max="3" step="0.01" value="1" disabled />
+        </div>
+        <div class="slider-row">
+          <span>Rotate</span>
+          <input type="range" id="rotateSlider" min="-180" max="180" step="1" value="0" disabled />
+        </div>
+      </div>
+
+      <div class="action-grid">
+        <button id="downloadBtn" disabled>Download Photo</button>
+        <button id="shareBtn" disabled>Share to Facebook</button>
+      </div>
+
+      <div class="secondary-row">
+        <button id="copyCaptionBtn" class="ghost-btn" type="button">Copy Event Hashtags</button>
+        <button id="resetBtn" class="ghost-btn" type="button" disabled>Reset Position</button>
+      </div>
+
+      <div id="statusMsg" class="status"></div>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('boothCanvas');
+    const ctx = canvas.getContext('2d');
+    const photoInput = document.getElementById('photoInput');
+    const zoomSlider = document.getElementById('zoomSlider');
+    const rotateSlider = document.getElementById('rotateSlider');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const copyCaptionBtn = document.getElementById('copyCaptionBtn');
+    const statusMsg = document.getElementById('statusMsg');
+
+    const EVENT_CAPTION =
+      'Experiencing the magic and warm spirit of Christmas! ✨🎄 #DupaxDelNorteChristmasVillage2026 #MagicalChristmasVillage2026 #DupaxDelNorte';
+
+    // Load your transparent frame (keep frame.png in the same folder)
+    const frameImg = new Image();
+    frameImg.crossOrigin = 'anonymous';
+    frameImg.src = 'frame.png';
+    frameImg.onload = draw;
+    frameImg.onerror = () => {
+      statusMsg.textContent = 'Tip: Place frame.png in the same folder as index.html.';
+      draw();
+    };
+
+    let userImg = null;
+    let baseScale = 1;
+    let scale = 1;
+    let rotation = 0;
+    let posX = 0;
+    let posY = 0;
+
+    // Drag & pinch state
+    let isDragging = false;
+    let startX = 0;
+    let startY = 0;
+    let initialPinchDist = null;
+    let initialPinchScale = 1;
+
+    function showStatus(msg) {
+      statusMsg.textContent = msg;
+      setTimeout(() => {
+        if (statusMsg.textContent === msg) statusMsg.textContent = '';
+      }, 3000);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Background fill
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (!userImg) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 40px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('Tap "Take or Choose Photo"', canvas.width / 2, canvas.height / 2);
+      } else {
+        ctx.save();
+        ctx.translate(canvas.width / 2 + posX, canvas.height / 2 + posY);
+        ctx.rotate((rotation * Math.PI) / 180);
+        const w = userImg.width * scale;
+        const h = userImg.height * scale;
+        ctx.drawImage(userImg, -w / 2, -h / 2, w, h);
+        ctx.restore();
+      }
+
+      // Overlay the transparent frame on top
+      if (frameImg.complete && frameImg.naturalWidth > 0) {
+        ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function resetTransform() {
+      if (!userImg) return;
+      baseScale = Math.max(canvas.width / userImg.width, canvas.height / userImg.height) * 0.72;
+      scale = baseScale;
+      rotation = 0;
+      posX = 0;
+      posY = 0;
+
+      zoomSlider.min = (baseScale * 0.4).toFixed(2);
+      zoomSlider.max = (baseScale * 3).toFixed(2);
+      zoomSlider.value = scale.toFixed(2);
+      rotateSlider.value = 0;
+      draw();
+    }
+
+    photoInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          userImg = img;
+          zoomSlider.disabled = false;
+          rotateSlider.disabled = false;
+          downloadBtn.disabled = false;
+          shareBtn.disabled = false;
+          resetBtn.disabled = false;
+          resetTransform();
+          showStatus('Drag or pinch your photo to fit the frame!');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    zoomSlider.addEventListener('input', (e) => {
+      scale = parseFloat(e.target.value);
+      draw();
+    });
+
+    rotateSlider.addEventListener('input', (e) => {
+      rotation = parseFloat(e.target.value);
+      draw();
+    });
+
+    resetBtn.addEventListener('click', resetTransform);
+
+    copyCaptionBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(EVENT_CAPTION);
+        showStatus('Hashtags copied! Paste them on Facebook.');
+      } catch {
+        showStatus('Copy failed — you can type #MagicalChristmasVillage2026.');
+      }
+    });
+
+    // Pointer / Touch Helpers
+    function getCanvasPoint(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = canvas.width / rect.width;
+      return { x: clientX * ratio, y: clientY * ratio };
+    }
+
+    function getTouchDist(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (!userImg) return;
+      isDragging = true;
+      const pt = getCanvasPoint(e.clientX, e.clientY);
+      startX = pt.x - posX;
+      startY = pt.y - posY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const pt = getCanvasPoint(e.clientX, e.clientY);
+      posX = pt.x - startX;
+      posY = pt.y - startY;
+      draw();
+    });
+
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (!userImg) return;
+      if (e.touches.length === 1) {
+        isDragging = true;
+        const pt = getCanvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+        startX = pt.x - posX;
+        startY = pt.y - posY;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+        initialPinchDist = getTouchDist(e.touches);
+        initialPinchScale = scale;
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (!userImg) return;
+      e.preventDefault();
+      if (e.touches.length === 1 && isDragging) {
+        const pt = getCanvasPoint(e.touches[0].clientX, e.touches[0].clientY);
+        posX = pt.x - startX;
+        posY = pt.y - startY;
+        draw();
+      } else if (e.touches.length === 2 && initialPinchDist) {
+        const dist = getTouchDist(e.touches);
+        scale = Math.min(
+          parseFloat(zoomSlider.max),
+          Math.max(parseFloat(zoomSlider.min), initialPinchScale * (dist / initialPinchDist))
+        );
+        zoomSlider.value = scale.toFixed(2);
+        draw();
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', () => {
+      isDragging = false;
+      initialPinchDist = null;
+    });
+
+    // Download PNG
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'DupaxDelNorte-ChristmasVillage2026.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showStatus('Photo saved to your device!');
+    });
+
+    // Share to Facebook / Messenger via Mobile Share Sheet
+    shareBtn.addEventListener('click', () => {
+      canvas.toBlob(async (blob) => {
+        const file = new File([blob], 'DupaxDelNorte-ChristmasVillage2026.png', { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: 'Magical Christmas Village 2026',
+              text: EVENT_CAPTION
+            });
+          } catch (err) {
+            if (err.name !== 'AbortError') {
+              showStatus('Tap Download Photo, then upload it to Facebook.');
+            }
+          }
+        } else {
+          showStatus('Direct share unavailable here — tap Download Photo to post on Facebook.');
+        }
+      }, 'image/png');
+    });
+  </script>
+</body>
+</html>
