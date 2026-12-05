@@ -11,7 +11,6 @@
       --card: rgba(255, 255, 255, 0.1);
       --border: rgba(255, 255, 255, 0.2);
       --gold: #f5c542;
-      --blue: #2563eb;
       --fb: #1877f2;
       --green: #10b981;
     }
@@ -35,18 +34,8 @@
       max-width: 420px;
     }
 
-    header h1 {
-      margin: 0;
-      font-size: 1.25rem;
-      letter-spacing: 0.4px;
-      color: #ffffff;
-    }
-
-    header p {
-      margin: 4px 0 0;
-      font-size: 0.85rem;
-      color: #cbd5e1;
-    }
+    header h1 { margin: 0; font-size: 1.25rem; color: #ffffff; }
+    header p { margin: 4px 0 0; font-size: 0.85rem; color: #cbd5e1; }
 
     .booth-card {
       width: 100%;
@@ -70,13 +59,7 @@
       border: 1px solid rgba(255, 255, 255, 0.25);
     }
 
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      cursor: grab;
-    }
-
+    canvas { width: 100%; height: 100%; display: block; cursor: grab; }
     canvas:active { cursor: grabbing; }
 
     .controls {
@@ -120,7 +103,7 @@
     .slider-row span { width: 48px; }
     input[type="range"] { flex: 1; accent-color: var(--gold); }
 
-    .action-grid {
+    .action-grid, .secondary-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
@@ -136,19 +119,9 @@
       transition: opacity 0.15s ease;
     }
 
-    button:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
     #downloadBtn { background: var(--green); color: #fff; }
     #shareBtn { background: var(--fb); color: #fff; }
-
-    .secondary-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
 
     .ghost-btn {
       background: rgba(255, 255, 255, 0.12);
@@ -160,12 +133,42 @@
 
     .status {
       text-align: center;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       color: var(--gold);
-      min-height: 18px;
+      min-height: 20px;
     }
 
     input[type="file"] { display: none; }
+
+    /* Fallback Save Modal for iOS / In-App Browsers */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 999;
+      padding: 20px;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: #1e293b;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 16px;
+      padding: 16px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+    }
+    .modal-box img {
+      width: 100%;
+      border-radius: 10px;
+      margin: 10px 0;
+      display: block;
+    }
+    .modal-box p { font-size: 0.85rem; color: #cbd5e1; margin: 0 0 8px; }
+    .close-modal { background: #3b82f6; color: #fff; width: 100%; margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -181,9 +184,7 @@
     </div>
 
     <div class="controls">
-      <label class="upload-btn" for="photoInput">
-        Take or Choose Photo
-      </label>
+      <label class="upload-btn" for="photoInput">Take or Choose Photo</label>
       <input type="file" id="photoInput" accept="image/*" />
 
       <div class="sliders">
@@ -198,8 +199,8 @@
       </div>
 
       <div class="action-grid">
-        <button id="downloadBtn" disabled>Download Photo</button>
-        <button id="shareBtn" disabled>Share to Facebook</button>
+        <button id="downloadBtn" type="button" disabled>Download Photo</button>
+        <button id="shareBtn" type="button" disabled>Share to Facebook</button>
       </div>
 
       <div class="secondary-row">
@@ -210,6 +211,15 @@
       <div id="statusMsg" class="status"></div>
     </div>
   </main>
+
+  <!-- Fallback Modal for iOS / Messenger In-App Browsers -->
+  <div id="saveModal" class="modal">
+    <div class="modal-box">
+      <p><strong>Long-press (press &amp; hold)</strong> the photo below and tap <strong>Save to Photos</strong>:</p>
+      <img id="previewImg" alt="Your framed photobooth picture" />
+      <button id="closeModalBtn" class="close-modal" type="button">Done</button>
+    </div>
+  </div>
 
   <script>
     const canvas = document.getElementById('boothCanvas');
@@ -222,17 +232,19 @@
     const resetBtn = document.getElementById('resetBtn');
     const copyCaptionBtn = document.getElementById('copyCaptionBtn');
     const statusMsg = document.getElementById('statusMsg');
+    const saveModal = document.getElementById('saveModal');
+    const previewImg = document.getElementById('previewImg');
+    const closeModalBtn = document.getElementById('closeModalBtn');
 
+    const FILE_NAME = 'DupaxDelNorte-ChristmasVillage2026.png';
     const EVENT_CAPTION =
       'Experiencing the magic and warm spirit of Christmas! ✨🎄 #DupaxDelNorteChristmasVillage2026 #MagicalChristmasVillage2026 #DupaxDelNorte';
 
-    // Load your transparent frame (keep frame.png in the same folder)
     const frameImg = new Image();
-    frameImg.crossOrigin = 'anonymous';
     frameImg.src = 'frame.png';
     frameImg.onload = draw;
     frameImg.onerror = () => {
-      statusMsg.textContent = 'Tip: Place frame.png in the same folder as index.html.';
+      statusMsg.textContent = 'Could not load frame.png. Check the filename in GitHub.';
       draw();
     };
 
@@ -242,11 +254,11 @@
     let rotation = 0;
     let posX = 0;
     let posY = 0;
+    let cachedBlob = null;
+    let blobTimer = null;
 
-    // Drag & pinch state
     let isDragging = false;
-    let startX = 0;
-    let startY = 0;
+    let startX = 0, startY = 0;
     let initialPinchDist = null;
     let initialPinchScale = 1;
 
@@ -254,13 +266,20 @@
       statusMsg.textContent = msg;
       setTimeout(() => {
         if (statusMsg.textContent === msg) statusMsg.textContent = '';
-      }, 3000);
+      }, 4000);
+    }
+
+    function updateCachedBlob() {
+      clearTimeout(blobTimer);
+      blobTimer = setTimeout(() => {
+        canvas.toBlob((blob) => {
+          cachedBlob = blob;
+        }, 'image/png');
+      }, 150);
     }
 
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Background fill
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -279,10 +298,11 @@
         ctx.restore();
       }
 
-      // Overlay the transparent frame on top
       if (frameImg.complete && frameImg.naturalWidth > 0) {
         ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
       }
+
+      if (userImg) updateCachedBlob();
     }
 
     function resetTransform() {
@@ -334,16 +354,21 @@
 
     resetBtn.addEventListener('click', resetTransform);
 
-    copyCaptionBtn.addEventListener('click', async () => {
+    async function copyHashtags() {
       try {
         await navigator.clipboard.writeText(EVENT_CAPTION);
-        showStatus('Hashtags copied! Paste them on Facebook.');
+        return true;
       } catch {
-        showStatus('Copy failed — you can type #MagicalChristmasVillage2026.');
+        return false;
       }
+    }
+
+    copyCaptionBtn.addEventListener('click', async () => {
+      const ok = await copyHashtags();
+      showStatus(ok ? 'Hashtags copied! Paste them on Facebook.' : 'Use #MagicalChristmasVillage2026');
     });
 
-    // Pointer / Touch Helpers
+    // Pointer / Touch Drag & Pinch
     function getCanvasPoint(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       const ratio = canvas.width / rect.width;
@@ -351,9 +376,10 @@
     }
 
     function getTouchDist(touches) {
-      const dx = touches[0].clientX - touches[1].clientX;
-      const dy = touches[0].clientY - touches[1].clientY;
-      return Math.hypot(dx, dy);
+      return Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY
+      );
     }
 
     canvas.addEventListener('mousedown', (e) => {
@@ -412,35 +438,78 @@
       initialPinchDist = null;
     });
 
-    // Download PNG
-    downloadBtn.addEventListener('click', () => {
+    // Helper to get fresh Blob
+    function getCanvasBlob() {
+      return new Promise((resolve) => {
+        if (cachedBlob) return resolve(cachedBlob);
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      });
+    }
+
+    // Reliable Download (with iOS / In-App Browser fallback)
+    async function triggerDownload() {
+      const blob = await getCanvasBlob();
+      if (!blob) {
+        showStatus('Error preparing image. Please try again.');
+        return;
+      }
+
+      const isInAppBrowser = /FBAN|FBAV|Instagram|Messenger/i.test(navigator.userAgent);
+      if (isInAppBrowser) {
+        previewImg.src = URL.createObjectURL(blob);
+        saveModal.classList.add('open');
+        return;
+      }
+
+      const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.download = 'DupaxDelNorte-ChristmasVillage2026.png';
-      link.href = canvas.toDataURL('image/png');
+      link.href = url;
+      link.download = FILE_NAME;
+      document.body.appendChild(link);
       link.click();
-      showStatus('Photo saved to your device!');
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showStatus('Photo downloaded! Check your gallery or Downloads folder.');
+    }
+
+    downloadBtn.addEventListener('click', triggerDownload);
+
+    closeModalBtn.addEventListener('click', () => {
+      saveModal.classList.remove('open');
     });
 
-    // Share to Facebook / Messenger via Mobile Share Sheet
-    shareBtn.addEventListener('click', () => {
-      canvas.toBlob(async (blob) => {
-        const file = new File([blob], 'DupaxDelNorte-ChristmasVillage2026.png', { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: 'Magical Christmas Village 2026',
-              text: EVENT_CAPTION
-            });
-          } catch (err) {
-            if (err.name !== 'AbortError') {
-              showStatus('Tap Download Photo, then upload it to Facebook.');
-            }
-          }
-        } else {
-          showStatus('Direct share unavailable here — tap Download Photo to post on Facebook.');
+    // Reliable Share to Facebook
+    shareBtn.addEventListener('click', async () => {
+      const blob = await getCanvasBlob();
+      if (!blob) {
+        showStatus('Please wait a second and tap Share again.');
+        return;
+      }
+
+      const file = new File([blob], FILE_NAME, { type: 'image/png' });
+
+      // 1. Mobile Native Share Sheet (Android Chrome, iOS Safari)
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Magical Christmas Village 2026',
+            text: EVENT_CAPTION
+          });
+          showStatus('Thanks for sharing!');
+          return;
+        } catch (err) {
+          if (err.name === 'AbortError') return;
         }
-      }, 'image/png');
+      }
+
+      // 2. Fallback for Desktop or In-App Browsers
+      await copyHashtags();
+      await triggerDownload();
+      showStatus('Photo saved & hashtags copied! Opening Facebook...');
+      setTimeout(() => {
+        window.open('https://www.facebook.com/', '_blank');
+      }, 900);
     });
   </script>
 </body>
